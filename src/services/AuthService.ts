@@ -7,7 +7,12 @@ import { Family } from '../models/Family';
 import { Member } from '../models/Member';
 import { MembershipRole } from '../models/FamilyMembership';
 import { AppError, ErrorCodes } from '../utils/errors';
-import { generateAccessToken, generateRefreshToken, generateTempToken, verifyTempToken } from '../utils/jwt';
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  generateTempToken,
+  verifyTempToken,
+} from '../utils/jwt';
 import { generateRandomOTP, storeOTP, validateOTP } from '../utils/otp';
 
 export class AuthService {

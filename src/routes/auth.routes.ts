@@ -2,12 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/AuthService';
 import { validate } from '../middleware/validate';
 import { auth } from '../middleware/auth';
-import {
-  RequestOTPSchema,
-  VerifyOTPSchema,
-  SignupSchema,
-  LoginSchema,
-} from '../utils/validation';
+import { RequestOTPSchema, VerifyOTPSchema, SignupSchema, LoginSchema } from '../utils/validation';
 
 const router = Router();
 const authService = new AuthService();
