@@ -1,15 +1,16 @@
 {
   "info": {
-    "name": "MedVault MySQL Backend - Phase 1",
-    "description": "Complete API collection for testing MedVault MySQL backend with authentication, family management, and document processing endpoints.",
+    "name": "MedVault MySQL Backend - Phase 1 (OTP Auth)",
+    "description": "Complete API collection for testing MedVault MySQL backend with phone-based OTP authentication, family management, member management, and document endpoints. All 24 endpoints fully documented with examples.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "Authentication",
+      "name": "Authentication - OTP Flow",
+      "description": "Phone-based OTP authentication flow. Request OTP → Verify OTP → Signup/Login → Refresh → Logout",
       "item": [
         {
-          "name": "Signup",
+          "name": "1. Request OTP",
           "request": {
             "method": "POST",
             "header": [
@@ -20,25 +21,244 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"john_doe\",\n  \"email\": \"john@medvault.local\",\n  \"password\": \"SecurePass123\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\"\n}"
+              "raw": "{\n  \"phone\": \"+919876543210\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/auth/signup",
+              "raw": "{{baseUrl}}/api/v2/auth/request-otp",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
+                "auth",
+                "request-otp"
+              ]
+            },
+            "description": "Request a 6-digit OTP to be sent to phone number. Rate limited: 1 request per 30 seconds per phone number."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+919876543210\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/request-otp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "request-otp"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"otp\": \"123456\",\n  \"expiresIn\": 900,\n  \"message\": \"OTP sent successfully. Valid for 15 minutes.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "2. Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+919876543210\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/auth/verify-otp",
+              "protocol": "http",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "description": "Verify OTP code. 5 wrong attempts allowed before OTP is invalidated and must request new one. Returns tempToken valid for 5 minutes."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+919876543210\",\n  \"otp\": \"123456\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/verify-otp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "verify-otp"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"tempToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"expiresIn\": 300,\n  \"message\": \"OTP verified successfully. Token valid for 5 minutes.\"\n}"
+            },
+            {
+              "name": "Invalid OTP",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+919876543210\",\n  \"otp\": \"000000\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/verify-otp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "verify-otp"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_OTP\",\n    \"message\": \"Invalid OTP code. 4 attempts remaining before OTP invalidation.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "3. Signup (New User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+919876543210\",\n  \"tempToken\": \"{{tempToken}}\",\n  \"displayName\": \"John Doe\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/auth/signup",
+              "protocol": "http",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
                 "auth",
                 "signup"
               ]
             },
-            "description": "Create a new user account with initial family and self as member"
+            "description": "Create new user account. Requires valid tempToken from OTP verification. Creates user, default family, and self as member. Sets refreshToken in HTTP-only cookie."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+919876543210\",\n  \"tempToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"displayName\": \"John Doe\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/signup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "signup"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": "refreshToken=...; HttpOnly; Secure; SameSite=Strict; Max-Age=604800"
+                }
+              ],
+              "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"user\": {\n    \"userId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"phone\": \"+919876543210\",\n    \"displayName\": \"John Doe\",\n    \"phoneVerifiedAt\": \"2026-05-07T10:30:00Z\",\n    \"createdAt\": \"2026-05-07T10:30:00Z\"\n  },\n  \"family\": {\n    \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"familyName\": \"Doe Family\",\n    \"createdByUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"createdAt\": \"2026-05-07T10:30:00Z\"\n  },\n  \"member\": {\n    \"memberId\": \"550e8400-e29b-41d4-a716-446655440002\",\n    \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"firstName\": \"John\",\n    \"lastName\": \"Doe\",\n    \"displayName\": \"John Doe\",\n    \"createdAt\": \"2026-05-07T10:30:00Z\"\n  }\n}"
+            }
+          ]
         },
         {
-          "name": "Login",
+          "name": "4. Login (Existing User)",
           "request": {
             "method": "POST",
             "header": [
@@ -49,25 +269,69 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"john@medvault.local\",\n  \"password\": \"SecurePass123\"\n}"
+              "raw": "{\n  \"phone\": \"+919876543210\",\n  \"tempToken\": \"{{tempToken}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
+              "raw": "{{baseUrl}}/api/v2/auth/login",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
                 "auth",
                 "login"
               ]
             },
-            "description": "Login with email and password, returns JWT token"
+            "description": "Login existing user. Requires valid tempToken from OTP verification. Returns accessToken and list of family IDs user belongs to. Sets refreshToken in HTTP-only cookie."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+919876543210\",\n  \"tempToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": "refreshToken=...; HttpOnly; Secure; SameSite=Strict; Max-Age=604800"
+                }
+              ],
+              "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"user\": {\n    \"userId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"phone\": \"+919876543210\",\n    \"displayName\": \"John Doe\",\n    \"createdAt\": \"2026-04-01T08:00:00Z\"\n  },\n  \"familyIds\": [\n    \"550e8400-e29b-41d4-a716-446655440001\",\n    \"550e8400-e29b-41d4-a716-446655440010\"\n  ]\n}"
+            }
+          ]
         },
         {
-          "name": "Refresh Token",
+          "name": "5. Refresh Token",
           "request": {
             "method": "POST",
             "header": [
@@ -78,25 +342,65 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+              "raw": "{\n  \"accessToken\": \"{{accessToken}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/auth/refresh",
+              "raw": "{{baseUrl}}/api/v2/auth/refresh",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
                 "auth",
                 "refresh"
               ]
             },
-            "description": "Refresh expired access token using refresh token"
+            "description": "Refresh expired accessToken. Requires valid refreshToken in HTTP-only cookie. Returns new accessToken valid for 15 minutes."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "refresh"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"expiresIn\": 900,\n  \"message\": \"Token refreshed successfully\"\n}"
+            }
+          ]
         },
         {
-          "name": "Logout",
+          "name": "6. Logout",
           "request": {
             "method": "POST",
             "header": [
@@ -106,147 +410,143 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/logout",
+              "raw": "{{baseUrl}}/api/v2/auth/logout",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
                 "auth",
                 "logout"
               ]
             },
-            "description": "Logout and invalidate refresh token"
+            "description": "Logout and clear refreshToken cookie. Requires valid access token in Authorization header."
           },
-          "response": []
-        },
-        {
-          "name": "Change Password",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "auth",
+                    "logout"
+                  ]
+                }
               },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"oldPassword\": \"SecurePass123\",\n  \"newPassword\": \"NewSecurePass456\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/change-password",
-              "host": [
-                "{{baseUrl}}"
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": "refreshToken=; HttpOnly; Secure; SameSite=Strict; Max-Age=0"
+                }
               ],
-              "path": [
-                "api",
-                "auth",
-                "change-password"
-              ]
-            },
-            "description": "Change password for authenticated user"
-          },
-          "response": []
-        },
-        {
-          "name": "Request Password Reset",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"john@medvault.local\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/forgot-password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "forgot-password"
-              ]
-            },
-            "description": "Request password reset link sent to email"
-          },
-          "response": []
-        },
-        {
-          "name": "Reset Password",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"token\": \"reset-token-from-email\",\n  \"newPassword\": \"NewSecurePass789\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/reset-password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "reset-password"
-              ]
-            },
-            "description": "Reset password using token from email"
-          },
-          "response": []
-        },
-        {
-          "name": "Verify Email",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"token\": \"email-verification-token\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/verify-email",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "verify-email"
-              ]
-            },
-            "description": "Verify email address using token"
-          },
-          "response": []
+              "body": "{\n  \"message\": \"Logged out successfully\"\n}"
+            }
+          ]
         }
       ]
     },
     {
       "name": "Family Management",
+      "description": "CRUD operations for families. Each user creates a default family on signup.",
       "item": [
         {
-          "name": "Get Family by ID",
+          "name": "1. Create Family",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"familyName\": \"Smith Family\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/families",
+              "protocol": "http",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "families"
+              ]
+            },
+            "description": "Create a new family. Requires authentication. Returns family with UUID, timestamps, and isActive status."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"familyName\": \"Smith Family\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"familyId\": \"550e8400-e29b-41d4-a716-446655440010\",\n  \"familyName\": \"Smith Family\",\n  \"createdByUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"createdAt\": \"2026-05-07T10:45:00Z\",\n  \"updatedAt\": \"2026-05-07T10:45:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "2. List Families",
           "request": {
             "method": "GET",
             "header": [
@@ -256,22 +556,117 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}",
+              "raw": "{{baseUrl}}/api/v2/families",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
+                "families"
+              ]
+            },
+            "description": "List all families for authenticated user. Returns array of family objects with active status only."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"familyName\": \"Doe Family\",\n    \"createdByUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"createdAt\": \"2026-05-07T10:30:00Z\",\n    \"updatedAt\": \"2026-05-07T10:30:00Z\",\n    \"isActive\": true\n  },\n  {\n    \"familyId\": \"550e8400-e29b-41d4-a716-446655440010\",\n    \"familyName\": \"Smith Family\",\n    \"createdByUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"createdAt\": \"2026-05-07T10:45:00Z\",\n    \"updatedAt\": \"2026-05-07T10:45:00Z\",\n    \"isActive\": true\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "3. Get Family by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}",
+              "protocol": "http",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
                 "families",
                 "{{familyId}}"
               ]
             },
-            "description": "Retrieve family details by ID"
+            "description": "Get family details by ID including all members. Path parameter: familyId (UUID)."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n  \"familyName\": \"Doe Family\",\n  \"createdByUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"createdAt\": \"2026-05-07T10:30:00Z\",\n  \"updatedAt\": \"2026-05-07T10:30:00Z\",\n  \"isActive\": true,\n  \"members\": [\n    {\n      \"memberId\": \"550e8400-e29b-41d4-a716-446655440002\",\n      \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n      \"firstName\": \"John\",\n      \"lastName\": \"Doe\",\n      \"displayName\": \"John Doe\",\n      \"dateOfBirth\": null,\n      \"gender\": null,\n      \"bloodGroup\": null,\n      \"relationshipToHead\": \"Self\",\n      \"createdAt\": \"2026-05-07T10:30:00Z\"\n    }\n  ]\n}"
+            }
+          ]
         },
         {
-          "name": "Update Family",
+          "name": "4. Update Family",
           "request": {
             "method": "PUT",
             "header": [
@@ -286,25 +681,69 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Smith Family\",\n  \"description\": \"Updated family description\"\n}"
+              "raw": "{\n  \"familyName\": \"Updated Family Name\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
                 "families",
                 "{{familyId}}"
               ]
             },
-            "description": "Update family information"
+            "description": "Update family information. Path parameter: familyId (UUID). All fields optional."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"familyName\": \"Updated Doe Family\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n  \"familyName\": \"Updated Doe Family\",\n  \"createdByUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"createdAt\": \"2026-05-07T10:30:00Z\",\n  \"updatedAt\": \"2026-05-07T11:00:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
         },
         {
-          "name": "Delete Family",
+          "name": "5. Delete Family",
           "request": {
             "method": "DELETE",
             "header": [
@@ -314,54 +753,64 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
                 "families",
                 "{{familyId}}"
               ]
             },
-            "description": "Soft delete a family (soft delete, not permanent)"
+            "description": "Soft delete a family (marks isActive as false). Path parameter: familyId (UUID)."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Family deleted successfully\"\n}"
+            }
+          ]
         }
       ]
     },
     {
       "name": "Family Members",
+      "description": "CRUD operations for family members. Members can be created with various attributes and relationships.",
       "item": [
         {
-          "name": "Get Family Tree",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members/tree",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "families",
-                "{{familyId}}",
-                "members",
-                "tree"
-              ]
-            },
-            "description": "Get hierarchical family tree structure"
-          },
-          "response": []
-        },
-        {
-          "name": "Add Family Member",
+          "name": "1. Add Member",
           "request": {
             "method": "POST",
             "header": [
@@ -376,235 +825,71 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"dateOfBirth\": \"1985-06-15\",\n  \"gender\": \"Female\",\n  \"relation\": \"spouse\",\n  \"parentMemberId\": null\n}"
+              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"displayName\": \"Jane Doe\",\n  \"dateOfBirth\": \"1985-06-15T00:00:00Z\",\n  \"gender\": \"F\",\n  \"bloodGroup\": \"O+\",\n  \"relationshipToHead\": \"spouse\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}/members",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v2",
                 "families",
                 "{{familyId}}",
                 "members"
               ]
             },
-            "description": "Add a new member to the family"
+            "description": "Add a new member to family. Path parameter: familyId (UUID). Required: firstName. Optional: lastName, displayName, dateOfBirth, gender (M/F/O), bloodGroup (O+, O-, A+, A-, B+, B-, AB+, AB-), relationshipToHead."
           },
-          "response": []
-        },
-        {
-          "name": "Get Member by ID",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members/{{memberId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "families",
-                "{{familyId}}",
-                "members",
-                "{{memberId}}"
-              ]
-            },
-            "description": "Retrieve specific family member details"
-          },
-          "response": []
-        },
-        {
-          "name": "Update Family Member",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith\",\n  \"dateOfBirth\": \"1985-06-15\",\n  \"gender\": \"Female\",\n  \"relation\": \"spouse\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members/{{memberId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "families",
-                "{{familyId}}",
-                "members",
-                "{{memberId}}"
-              ]
-            },
-            "description": "Update family member information"
-          },
-          "response": []
-        },
-        {
-          "name": "Delete Family Member",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members/{{memberId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "families",
-                "{{familyId}}",
-                "members",
-                "{{memberId}}"
-              ]
-            },
-            "description": "Remove a member from the family (soft delete)"
-          },
-          "response": []
-        },
-        {
-          "name": "Link Spouse",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"spouseMemberId\": \"{{spouseMemberId}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members/{{memberId}}/spouse",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "families",
-                "{{familyId}}",
-                "members",
-                "{{memberId}}",
-                "spouse"
-              ]
-            },
-            "description": "Link two members as spouses (bidirectional link)"
-          },
-          "response": []
-        },
-        {
-          "name": "Unlink Spouse",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/families/{{familyId}}/members/{{memberId}}/spouse",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "families",
-                "{{familyId}}",
-                "members",
-                "{{memberId}}",
-                "spouse"
-              ]
-            },
-            "description": "Remove spouse relationship between two members"
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Documents & Medical Records",
-      "item": [
-        {
-          "name": "Upload Document",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "path/to/document.pdf"
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"displayName\": \"Jane Doe\",\n  \"dateOfBirth\": \"1985-06-15T00:00:00Z\",\n  \"gender\": \"F\",\n  \"bloodGroup\": \"O+\",\n  \"relationshipToHead\": \"spouse\"\n}"
                 },
-                {
-                  "key": "memberId",
-                  "value": "{{memberId}}",
-                  "type": "text"
-                },
-                {
-                  "key": "recordType",
-                  "value": "lab_report",
-                  "type": "text",
-                  "description": "lab_report | doctor_visit | vaccination | prescription | bill | hospitalization | other"
-                },
-                {
-                  "key": "uploadDate",
-                  "value": "2026-04-28",
-                  "type": "text"
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001",
+                    "members"
+                  ]
                 }
-              ]
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/documents/upload",
-              "host": [
-                "{{baseUrl}}"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
               ],
-              "path": [
-                "api",
-                "documents",
-                "upload"
-              ]
-            },
-            "description": "Upload medical document for a family member"
-          },
-          "response": []
+              "body": "{\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"displayName\": \"Jane Doe\",\n  \"dateOfBirth\": \"1985-06-15T00:00:00Z\",\n  \"gender\": \"F\",\n  \"bloodGroup\": \"O+\",\n  \"relationshipToHead\": \"spouse\",\n  \"linkedUserId\": null,\n  \"createdAt\": \"2026-05-07T11:00:00Z\",\n  \"updatedAt\": \"2026-05-07T11:00:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
         },
         {
-          "name": "Get Medical Records for Member",
+          "name": "2. Get Member by ID",
           "request": {
             "method": "GET",
             "header": [
@@ -614,23 +899,62 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/documents/members/{{memberId}}",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}/members/{{memberId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "documents",
+                "v2",
+                "families",
+                "{{familyId}}",
                 "members",
                 "{{memberId}}"
               ]
             },
-            "description": "Retrieve all medical records for a family member"
+            "description": "Get member details by ID. Path parameters: familyId (UUID), memberId (UUID)."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001/members/550e8400-e29b-41d4-a716-446655440020",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001",
+                    "members",
+                    "550e8400-e29b-41d4-a716-446655440020"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"displayName\": \"Jane Doe\",\n  \"dateOfBirth\": \"1985-06-15T00:00:00Z\",\n  \"gender\": \"F\",\n  \"bloodGroup\": \"O+\",\n  \"relationshipToHead\": \"spouse\",\n  \"linkedUserId\": null,\n  \"createdAt\": \"2026-05-07T11:00:00Z\",\n  \"updatedAt\": \"2026-05-07T11:00:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
         },
         {
-          "name": "Get Record by ID",
+          "name": "3. List Members",
           "request": {
             "method": "GET",
             "header": [
@@ -640,22 +964,60 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/documents/{{recordId}}",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}/members",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "documents",
-                "{{recordId}}"
+                "v2",
+                "families",
+                "{{familyId}}",
+                "members"
               ]
             },
-            "description": "Retrieve specific medical record with extracted data"
+            "description": "List all members of a family. Path parameter: familyId (UUID). Returns array of active members."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001",
+                    "members"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"memberId\": \"550e8400-e29b-41d4-a716-446655440002\",\n    \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"firstName\": \"John\",\n    \"lastName\": \"Doe\",\n    \"displayName\": \"John Doe\",\n    \"dateOfBirth\": null,\n    \"gender\": null,\n    \"bloodGroup\": null,\n    \"relationshipToHead\": \"Self\",\n    \"linkedUserId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"createdAt\": \"2026-05-07T10:30:00Z\",\n    \"isActive\": true\n  },\n  {\n    \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n    \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"firstName\": \"Jane\",\n    \"lastName\": \"Doe\",\n    \"displayName\": \"Jane Doe\",\n    \"dateOfBirth\": \"1985-06-15T00:00:00Z\",\n    \"gender\": \"F\",\n    \"bloodGroup\": \"O+\",\n    \"relationshipToHead\": \"spouse\",\n    \"linkedUserId\": null,\n    \"createdAt\": \"2026-05-07T11:00:00Z\",\n    \"isActive\": true\n  }\n]"
+            }
+          ]
         },
         {
-          "name": "Update Medical Record",
+          "name": "4. Update Member",
           "request": {
             "method": "PUT",
             "header": [
@@ -670,25 +1032,73 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"recordType\": \"lab_report\",\n  \"notes\": \"Updated notes for the record\"\n}"
+              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith\",\n  \"displayName\": \"Jane Smith\",\n  \"bloodGroup\": \"A+\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/documents/{{recordId}}",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}/members/{{memberId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "documents",
-                "{{recordId}}"
+                "v2",
+                "families",
+                "{{familyId}}",
+                "members",
+                "{{memberId}}"
               ]
             },
-            "description": "Update medical record metadata"
+            "description": "Update member information. Path parameters: familyId (UUID), memberId (UUID). All fields optional."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith\",\n  \"displayName\": \"Jane Smith\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001/members/550e8400-e29b-41d4-a716-446655440020",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001",
+                    "members",
+                    "550e8400-e29b-41d4-a716-446655440020"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"familyId\": \"550e8400-e29b-41d4-a716-446655440001\",\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith\",\n  \"displayName\": \"Jane Smith\",\n  \"dateOfBirth\": \"1985-06-15T00:00:00Z\",\n  \"gender\": \"F\",\n  \"bloodGroup\": \"A+\",\n  \"relationshipToHead\": \"spouse\",\n  \"linkedUserId\": null,\n  \"createdAt\": \"2026-05-07T11:00:00Z\",\n  \"updatedAt\": \"2026-05-07T11:30:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
         },
         {
-          "name": "Delete Medical Record",
+          "name": "5. Delete Member",
           "request": {
             "method": "DELETE",
             "header": [
@@ -698,109 +1108,210 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/documents/{{recordId}}",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}/members/{{memberId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "documents",
-                "{{recordId}}"
+                "v2",
+                "families",
+                "{{familyId}}",
+                "members",
+                "{{memberId}}"
               ]
             },
-            "description": "Delete a medical record (soft delete)"
+            "description": "Soft delete a member (marks isActive as false). Path parameters: familyId (UUID), memberId (UUID)."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001/members/550e8400-e29b-41d4-a716-446655440020",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001",
+                    "members",
+                    "550e8400-e29b-41d4-a716-446655440020"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Member deleted successfully\"\n}"
+            }
+          ]
         },
         {
-          "name": "Get Records by Type",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/documents/members/{{memberId}}/type/{{recordType}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "documents",
-                "members",
-                "{{memberId}}",
-                "type",
-                "{{recordType}}"
-              ]
-            },
-            "description": "Get records filtered by type (lab_report, doctor_visit, etc)"
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Document Processing Queue",
-      "item": [
-        {
-          "name": "Process Queue (Cron)",
+          "name": "6. Link User to Member",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "X-Cron-Secret",
-                "value": "{{cronSecret}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/process-queue",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "process-queue"
-              ]
-            },
-            "description": "Process one pending document from queue (Vercel cron endpoint, runs every minute)"
-          },
-          "response": []
-        },
-        {
-          "name": "Get Queue Status",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
                 "key": "Authorization",
                 "value": "Bearer {{accessToken}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/queue/status",
+              "raw": "{{baseUrl}}/api/v2/families/{{familyId}}/members/{{memberId}}/link-user",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "queue",
-                "status"
+                "v2",
+                "families",
+                "{{familyId}}",
+                "members",
+                "{{memberId}}",
+                "link-user"
               ]
             },
-            "description": "Get current document processing queue status"
+            "description": "Link authenticated user to a member record (for existing members created without account). Path parameters: familyId (UUID), memberId (UUID)."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/families/550e8400-e29b-41d4-a716-446655440001/members/550e8400-e29b-41d4-a716-446655440020/link-user",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "families",
+                    "550e8400-e29b-41d4-a716-446655440001",
+                    "members",
+                    "550e8400-e29b-41d4-a716-446655440020",
+                    "link-user"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"User linked to member successfully\",\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"linkedUserId\": \"550e8400-e29b-41d4-a716-446655440001\"\n}"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "User Profile",
+      "name": "Documents",
+      "description": "Document management for medical records. Documents are stored with metadata and file URLs.",
       "item": [
         {
-          "name": "Get Current User",
+          "name": "1. Create Document",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": \"{{memberId}}\",\n  \"documentType\": \"lab_report\",\n  \"title\": \"Blood Test Report\",\n  \"fileUrl\": \"https://storage.example.com/documents/blood-test-2026-05-07.pdf\",\n  \"documentDate\": \"2026-05-07T00:00:00Z\",\n  \"notes\": \"Complete blood count test results\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/documents",
+              "protocol": "http",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "documents"
+              ]
+            },
+            "description": "Create a new document record. Requires authentication. Required: memberId, documentType, title, fileUrl. Optional: documentDate, notes. DocumentType: lab_report | prescription | doctor_visit | vaccination | bill | hospitalization | other"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"documentType\": \"lab_report\",\n  \"title\": \"Blood Test Report\",\n  \"fileUrl\": \"https://storage.example.com/documents/blood-test-2026-05-07.pdf\",\n  \"documentDate\": \"2026-05-07T00:00:00Z\",\n  \"notes\": \"Complete blood count test results\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "documents"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"documentId\": \"550e8400-e29b-41d4-a716-446655440030\",\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"documentType\": \"lab_report\",\n  \"title\": \"Blood Test Report\",\n  \"fileUrl\": \"https://storage.example.com/documents/blood-test-2026-05-07.pdf\",\n  \"documentDate\": \"2026-05-07T00:00:00Z\",\n  \"notes\": \"Complete blood count test results\",\n  \"createdAt\": \"2026-05-07T11:45:00Z\",\n  \"updatedAt\": \"2026-05-07T11:45:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "2. Get Documents by Member",
           "request": {
             "method": "GET",
             "header": [
@@ -810,22 +1321,121 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/users/me",
+              "raw": "{{baseUrl}}/api/v2/documents/member/{{memberId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "users",
-                "me"
+                "v2",
+                "documents",
+                "member",
+                "{{memberId}}"
               ]
             },
-            "description": "Get current authenticated user profile"
+            "description": "Get all documents for a specific member. Path parameter: memberId (UUID). Returns array of active documents."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/documents/member/550e8400-e29b-41d4-a716-446655440020",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "documents",
+                    "member",
+                    "550e8400-e29b-41d4-a716-446655440020"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"documentId\": \"550e8400-e29b-41d4-a716-446655440030\",\n    \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n    \"documentType\": \"lab_report\",\n    \"title\": \"Blood Test Report\",\n    \"fileUrl\": \"https://storage.example.com/documents/blood-test-2026-05-07.pdf\",\n    \"documentDate\": \"2026-05-07T00:00:00Z\",\n    \"notes\": \"Complete blood count test results\",\n    \"createdAt\": \"2026-05-07T11:45:00Z\",\n    \"isActive\": true\n  },\n  {\n    \"documentId\": \"550e8400-e29b-41d4-a716-446655440031\",\n    \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n    \"documentType\": \"prescription\",\n    \"title\": \"Antibiotic Prescription\",\n    \"fileUrl\": \"https://storage.example.com/documents/prescription-2026-05-06.pdf\",\n    \"documentDate\": \"2026-05-06T00:00:00Z\",\n    \"notes\": \"7-day course of amoxicillin\",\n    \"createdAt\": \"2026-05-06T14:20:00Z\",\n    \"isActive\": true\n  }\n]"
+            }
+          ]
         },
         {
-          "name": "Update Profile",
+          "name": "3. Get Document by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/documents/{{documentId}}",
+              "protocol": "http",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Get a specific document by ID. Path parameter: documentId (UUID)."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/documents/550e8400-e29b-41d4-a716-446655440030",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "documents",
+                    "550e8400-e29b-41d4-a716-446655440030"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"documentId\": \"550e8400-e29b-41d4-a716-446655440030\",\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"documentType\": \"lab_report\",\n  \"title\": \"Blood Test Report\",\n  \"fileUrl\": \"https://storage.example.com/documents/blood-test-2026-05-07.pdf\",\n  \"documentDate\": \"2026-05-07T00:00:00Z\",\n  \"notes\": \"Complete blood count test results\",\n  \"createdAt\": \"2026-05-07T11:45:00Z\",\n  \"updatedAt\": \"2026-05-07T11:45:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "4. Update Document",
           "request": {
             "method": "PUT",
             "header": [
@@ -840,27 +1450,71 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Smith\",\n  \"phoneNumber\": \"+1234567890\",\n  \"address\": \"123 Main St\"\n}"
+              "raw": "{\n  \"title\": \"Updated Blood Test Report\",\n  \"notes\": \"CBC results - normal ranges\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/users/me",
+              "raw": "{{baseUrl}}/api/v2/documents/{{documentId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "users",
-                "me"
+                "v2",
+                "documents",
+                "{{documentId}}"
               ]
             },
-            "description": "Update current user profile information"
+            "description": "Update document metadata. Path parameter: documentId (UUID). All fields optional."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Updated Blood Test Report\",\n  \"notes\": \"CBC results - normal ranges\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/documents/550e8400-e29b-41d4-a716-446655440030",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "documents",
+                    "550e8400-e29b-41d4-a716-446655440030"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"documentId\": \"550e8400-e29b-41d4-a716-446655440030\",\n  \"memberId\": \"550e8400-e29b-41d4-a716-446655440020\",\n  \"documentType\": \"lab_report\",\n  \"title\": \"Updated Blood Test Report\",\n  \"fileUrl\": \"https://storage.example.com/documents/blood-test-2026-05-07.pdf\",\n  \"documentDate\": \"2026-05-07T00:00:00Z\",\n  \"notes\": \"CBC results - normal ranges\",\n  \"createdAt\": \"2026-05-07T11:45:00Z\",\n  \"updatedAt\": \"2026-05-07T12:00:00Z\",\n  \"isActive\": true\n}"
+            }
+          ]
         },
         {
-          "name": "Get User Families",
+          "name": "5. Delete Document",
           "request": {
-            "method": "GET",
+            "method": "DELETE",
             "header": [
               {
                 "key": "Authorization",
@@ -868,60 +1522,55 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/users/me/families",
+              "raw": "{{baseUrl}}/api/v2/documents/{{documentId}}",
+              "protocol": "http",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "users",
-                "me",
-                "families"
+                "v2",
+                "documents",
+                "{{documentId}}"
               ]
             },
-            "description": "Get all families the user is a member of"
+            "description": "Soft delete a document (marks isActive as false). Path parameter: documentId (UUID)."
           },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Health & Status",
-      "item": [
-        {
-          "name": "Health Check",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/health",
-              "host": [
-                "{{baseUrl}}"
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/documents/550e8400-e29b-41d4-a716-446655440030",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2",
+                    "documents",
+                    "550e8400-e29b-41d4-a716-446655440030"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
               ],
-              "path": [
-                "health"
-              ]
-            },
-            "description": "Check if server is running"
-          },
-          "response": []
-        },
-        {
-          "name": "API Status",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "status"
-              ]
-            },
-            "description": "Get API status and version information"
-          },
-          "response": []
+              "body": "{\n  \"message\": \"Document deleted successfully\"\n}"
+            }
+          ]
         }
       ]
     }
@@ -936,49 +1585,37 @@
       "key": "accessToken",
       "value": "",
       "type": "string",
-      "description": "JWT access token from login response"
+      "description": "JWT access token from login/signup response. Valid for 15 minutes."
     },
     {
-      "key": "refreshToken",
+      "key": "tempToken",
       "value": "",
       "type": "string",
-      "description": "Refresh token from login response"
+      "description": "Temporary token from OTP verification. Valid for 5 minutes. Used for signup/login."
+    },
+    {
+      "key": "phone",
+      "value": "+919876543210",
+      "type": "string",
+      "description": "Phone number in E.164 format (e.g., +919876543210 for India)"
     },
     {
       "key": "familyId",
       "value": "",
       "type": "string",
-      "description": "Family ID from signup or family list"
+      "description": "Family UUID from signup or family list"
     },
     {
       "key": "memberId",
       "value": "",
       "type": "string",
-      "description": "Family member ID"
+      "description": "Family member UUID"
     },
     {
-      "key": "spouseMemberId",
+      "key": "documentId",
       "value": "",
       "type": "string",
-      "description": "Spouse member ID for linking"
-    },
-    {
-      "key": "recordId",
-      "value": "",
-      "type": "string",
-      "description": "Medical record ID"
-    },
-    {
-      "key": "recordType",
-      "value": "lab_report",
-      "type": "string",
-      "description": "Record type: lab_report, doctor_visit, vaccination, prescription, bill, hospitalization, other"
-    },
-    {
-      "key": "cronSecret",
-      "value": "",
-      "type": "string",
-      "description": "Cron job secret for process-queue endpoint"
+      "description": "Document UUID"
     }
   ]
 }

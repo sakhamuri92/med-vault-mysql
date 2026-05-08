@@ -26,8 +26,8 @@ ENV NODE_ENV=production
 # Copy package files
 COPY package*.json ./
 
-# Install only production dependencies
-RUN npm ci --only=production
+# Install only production dependencies (skip scripts to avoid husky error)
+RUN npm ci --omit=dev --ignore-scripts
 
 # Copy built application from builder
 COPY --from=builder /app/dist ./dist

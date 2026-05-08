@@ -22,15 +22,20 @@ app.use(express.urlencoded({ limit: '10kb', extended: false }));
 app.use(express.raw({ limit: '50mb' }));
 app.use(requestContext);
 
-// Rate limiting
-app.use('/api/auth', authRateLimiter, authRoutes);
-app.use('/api', apiRateLimiter);
+// Rate limiting (skip in development for easier testing)
+if (process.env.NODE_ENV === 'production') {
+  app.use('/api/v2/auth', authRateLimiter, authRoutes);
+  app.use('/api/v2', apiRateLimiter);
+} else {
+  app.use('/api/v2/auth', authRoutes);
+}
 
 // Routes
-app.use('/api/families', familyRoutes);
-app.use('/api/families/:familyId/members', memberRoutes);
-app.use('/api/documents', recordRoutes);
-app.use('/api/upload', uploadRoutes);
+app.use('/api/v2/families', familyRoutes);
+app.use('/api/v2/families/:familyId/members', memberRoutes);
+app.use('/api/v2/documents', recordRoutes);
+app.use('/api/v2/members/:memberId/documents', recordRoutes);
+app.use('/api/v2/upload', uploadRoutes);
 
 // Health check endpoint
 app.get('/health', (req: Request, res: Response) => {

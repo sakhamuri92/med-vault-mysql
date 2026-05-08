@@ -23,11 +23,10 @@ services:
       retries: 5
 
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: node:22-alpine
     container_name: medvault-api-v2
     restart: unless-stopped
+    working_dir: /app
     environment:
       NODE_ENV: development
       DB_HOST: mysql
@@ -48,7 +47,7 @@ services:
       - /app/dist
     networks:
       - medvault-network
-    command: npm run dev
+    command: sh -c "npm ci && npm run dev"
 
 volumes:
   mysql_data:

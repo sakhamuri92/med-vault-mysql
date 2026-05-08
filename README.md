@@ -4,54 +4,340 @@ A modern Node.js + TypeScript + Express backend for a family medical records man
 
 ## Quick Start
 
-### 1. Prerequisites
+### Prerequisites
 - Node.js 22+
-- MySQL 8.0+ (or Docker)
 - npm 11.6.2+
+- MySQL 8.0+ (required for local approach, optional for Docker approach)
+- Docker & Docker Compose (required for Docker approach, optional for local approach)
 
-### 2. Installation (with Docker)
+### Choose Your Approach
+
+| Aspect | Docker (Recommended) | Local Development |
+|--------|---|---|
+| **Setup Time** | ~2 minutes | ~5 minutes |
+| **MySQL Required** | ❌ No (containerized) | ✅ Yes (must be installed) |
+| **Hot Reload** | ✅ Yes (with docker-compose) | ✅ Yes (npm run dev) |
+| **Production-Like** | ✅ Yes | ❌ No |
+| **For CI/CD** | ✅ Yes | ❌ No |
+| **IDE Debugging** | ❌ No | ✅ Yes |
+
+---
+
+## Approach 1: Docker (Recommended)
+
+Best for: Production setup, testing in isolated environment, CI/CD pipelines
+
+### Setup
 ```bash
-# Clone repository
 cd /Users/venky/Documents/med-vault-mysql
 
 # Install dependencies
 npm install
 
-# Start services with Docker Compose
+# Start MySQL + Node app containers
 docker-compose up -d
 
-# App will auto-sync database schema on startup
-# Health check: curl http://localhost:3000/health
+# Verify containers are running
+docker-compose ps
+
+# You should see:
+# medvault-mysql    ✓ running
+# medvault-api-v2   ✓ running
 ```
 
-### 3. Installation (Local MySQL)
+### Access the Server
 ```bash
-# Install dependencies
-npm install
+# Health check (verify server is running)
+curl http://localhost:3000/health
 
-# Create .env file
+# Expected response:
+# {"status":"ok","timestamp":"2026-05-08T..."}
+```
+
+### View Logs
+```bash
+# App logs
+docker-compose logs -f app
+
+# Database logs
+docker-compose logs -f mysql
+
+# Both together
+docker-compose logs -f
+```
+
+### Stop Services
+```bash
+# Stop but keep data
+docker-compose stop
+
+# Stop and remove containers (keeps data volume)
+docker-compose down
+
+# Stop and delete everything (removes data)
+docker-compose down -v
+```
+
+### Query MySQL Data Inside Container
+
+**Connect to MySQL CLI:**
+```bash
+# Open MySQL shell in the container
+docker-compose exec mysql mysql -u medvault_user -pmedvault_pass medvault_v2
+
+# You'll see the MySQL prompt: mysql>
+```
+
+**View All Tables:**
+```sql
+SHOW TABLES;
+```
+
+**Expected output:**
+```
++------------------------+
+| Tables_in_medvault_v2  |
++------------------------+
+| app_user               |
+| family                 |
+| member                 |
+| document               |
+| family_membership      |
++------------------------+
+```
+
+**View Table Schema:**
+```sql
+-- View structure of a specific table
+DESCRIBE app_user;
+DESCRIBE family;
+DESCRIBE member;
+DESCRIBE document;
+DESCRIBE family_membership;
+```
+
+**Query Data:**
+```sql
+-- View all users
+SELECT * FROM app_user;
+
+-- View all families
+SELECT * FROM family;
+
+-- View all members with their family and linked user info
+SELECT * FROM member;
+
+-- View all documents
+SELECT * FROM document;
+
+-- View family memberships (who belongs to which family)
+SELECT * FROM family_membership;
+```
+
+**Useful Queries:**
+```sql
+-- Count records in each table
+SELECT 'app_user' as table_name, COUNT(*) as count FROM app_user
+UNION ALL
+SELECT 'family', COUNT(*) FROM family
+UNION ALL
+SELECT 'member', COUNT(*) FROM member
+UNION ALL
+SELECT 'document', COUNT(*) FROM document;
+
+-- View user with their families
+SELECT 
+  u.userId,
+  u.phone,
+  u.displayName,
+  f.familyId,
+  f.familyName,
+  fm.role
+FROM app_user u
+LEFT JOIN family_membership fm ON u.userId = fm.userId
+LEFT JOIN family f ON fm.familyId = f.familyId
+ORDER BY u.userId, f.familyId;
+
+-- View family with all members
+SELECT 
+  f.familyId,
+  f.familyName,
+  m.memberId,
+  m.displayName,
+  m.relationshipToHead
+FROM family f
+LEFT JOIN member m ON f.familyId = m.familyId
+ORDER BY f.familyId, m.displayName;
+
+-- View documents by member
+SELECT 
+  m.displayName as memberName,
+  d.documentId,
+  d.title,
+  d.documentType,
+  d.documentDate
+FROM member m
+LEFT JOIN document d ON m.memberId = d.memberId
+ORDER BY m.displayName, d.documentDate DESC;
+
+-- View soft-deleted vs active records
+SELECT 'app_user' as table_name, 
+  SUM(CASE WHEN isActive = 1 THEN 1 ELSE 0 END) as active,
+  SUM(CASE WHEN isActive = 0 THEN 1 ELSE 0 END) as deleted
+FROM app_user
+UNION ALL
+SELECT 'family', 
+  SUM(CASE WHEN isActive = 1 THEN 1 ELSE 0 END),
+  SUM(CASE WHEN isActive = 0 THEN 1 ELSE 0 END)
+FROM family;
+```
+
+**Exit MySQL:**
+```sql
+EXIT;
+```
+
+---
+
+**Or Query Without Entering Shell:**
+```bash
+# Single query without opening interactive shell
+docker-compose exec mysql mysql -u medvault_user -pmedvault_pass medvault_v2 -e "SELECT * FROM app_user;"
+
+# View table schema
+docker-compose exec mysql mysql -u medvault_user -pmedvault_pass medvault_v2 -e "DESCRIBE member;"
+
+# View all tables
+docker-compose exec mysql mysql -u medvault_user -pmedvault_pass medvault_v2 -e "SHOW TABLES;"
+
+# Count records in all tables
+docker-compose exec mysql mysql -u medvault_user -pmedvault_pass medvault_v2 -e "SELECT COUNT(*) as app_user_count FROM app_user; SELECT COUNT(*) as family_count FROM family; SELECT COUNT(*) as member_count FROM member;"
+```
+
+---
+
+**View MySQL Logs:**
+```bash
+# Stream MySQL logs
+docker-compose logs -f mysql
+
+# View last 50 lines
+docker-compose logs --tail 50 mysql
+```
+
+---
+
+## Approach 2: Local Development (npm run dev)
+
+Best for: Active development, debugging, IDE integration
+
+### Prerequisites: Install MySQL
+
+**macOS (Homebrew):**
+```bash
+brew install mysql
+brew services start mysql
+```
+
+**macOS (Manual Installation):**
+```bash
+# Install MySQL from https://dev.mysql.com/downloads/mysql/
+# Or use DMG installer
+```
+
+**Linux (Ubuntu/Debian):**
+```bash
+sudo apt-get install mysql-server
+sudo systemctl start mysql
+```
+
+**Windows:**
+```bash
+# Download installer: https://dev.mysql.com/downloads/mysql/
+# Run installer and follow prompts
+```
+
+### Setup
+
+**1. Create database and user:**
+```bash
+mysql -u root -p
+```
+
+Then run these SQL commands:
+```sql
+CREATE DATABASE medvault_v2;
+CREATE USER 'medvault_user'@'localhost' IDENTIFIED BY 'medvault_pass';
+GRANT ALL PRIVILEGES ON medvault_v2.* TO 'medvault_user'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+**2. Configure environment:**
+```bash
+cd /Users/venky/Documents/med-vault-mysql
+
+# Copy example config
 cp .env.example .env
 
-# Update .env with your database credentials
-nano .env
+# Verify .env has these values (should already be correct):
+# DB_HOST=localhost
+# DB_PORT=3306
+# DB_NAME=medvault_v2
+# DB_USER=medvault_user
+# DB_PASSWORD=medvault_pass
+```
 
-# Create MySQL database and user
-mysql -u root -p < setup-database.sql
+**3. Install dependencies:**
+```bash
+npm install
+```
 
-# OR manually:
-mysql -u root -p
-> CREATE DATABASE medvault_v2;
-> CREATE USER 'medvault_user'@'localhost' IDENTIFIED BY 'medvault_pass';
-> GRANT ALL PRIVILEGES ON medvault_v2.* TO 'medvault_user'@'localhost';
-> FLUSH PRIVILEGES;
-
-# Start development server
+**4. Start the server:**
+```bash
 npm run dev
 ```
 
+You should see:
+```
+[INFO] 21:58:24 ts-node-dev ver. 2.0.0
+{"level":"info","message":"Starting MedVault backend server..."}
+{"level":"info","message":"Database connected successfully"}
+{"level":"info","message":"Database synchronized"}
+{"level":"info","message":"Server running on port 3000"}
+```
+
+### Access the Server
+```bash
+# Health check
+curl http://localhost:3000/health
+
+# Expected response:
+# {"status":"ok","timestamp":"2026-05-08T..."}
+```
+
+---
+
+## After Server Starts
+
 Server will be available at: `http://localhost:3000`
 
-**Health Check:** `curl http://localhost:3000/health`
+**Test the API:**
+```bash
+# Health check endpoint
+curl http://localhost:3000/health
+
+# Request OTP
+curl -X POST http://localhost:3000/api/v2/auth/request-otp \
+  -H "Content-Type: application/json" \
+  -d '{"phone": "+919876543210"}'
+```
+
+**Import Postman Collection:**
+1. Open Postman
+2. Click `Import` → Select `postman-collection.json`
+3. Set `baseUrl` variable to `http://localhost:3000`
+4. Start testing (see POSTMAN_IMPORT_GUIDE.md for details)
 
 ## Project Structure
 
@@ -342,42 +628,179 @@ Response: { "message": "Document deleted" }
 
 ## Testing with Postman
 
-### Import Collection
+### Step 1: Import Collection
 1. Open Postman
-2. `File` → `Import` → Select `postman-collection.json`
-3. Set up environment (see POSTMAN_IMPORT_GUIDE.md for details)
+2. Click `Import` (top left) → Select `postman-collection.json`
+3. Click `Import` again to confirm
 
-### Test Workflow
+You'll see 6 request groups with 24 endpoints total.
+
+### Step 2: Understand Collection Variables
+
+The collection includes these variables that auto-populate as you test:
+
+| Variable | Initial Value | Updates After | Purpose |
+|----------|---|---|---|
+| `baseUrl` | `http://localhost:3000` | Never | Base URL for all requests |
+| `phone` | `+919876543210` | Manual | Phone number (change per test) |
+| `tempToken` | (empty) | Verify OTP | Temporary token valid 5 minutes |
+| `accessToken` | (empty) | Signup/Login | JWT token valid 15 minutes |
+| `familyId` | (empty) | Signup/Create Family | UUID of family |
+| `memberId` | (empty) | Add Member | UUID of family member |
+| `documentId` | (empty) | Upload Document | UUID of document |
+
+### Step 3: Complete Test Workflow
+
+Follow these steps in order. Each step updates variables for the next.
+
+**Step A: Health Check**
 ```
-1. Health Check
-   GET /health → Verify server is running
-
-2. Auth Flow (OTP-based)
-   POST /api/v2/auth/request-otp → Get OTP
-   POST /api/v2/auth/verify-otp → Get tempToken
-   POST /api/v2/auth/signup → Create account & get accessToken
-
-3. Family Management
-   GET /api/v2/families → List families
-   POST /api/v2/families → Create family
-   GET /api/v2/families/:familyId → Get family with members
-
-4. Member Management
-   POST /api/v2/families/:familyId/members → Add member
-   GET /api/v2/families/:familyId/members/:memberId → Get member
-
-5. Documents
-   POST /api/v2/members/:memberId/documents → Upload document
-   GET /api/v2/members/:memberId/documents → List documents
-
-6. Token Refresh
-   POST /api/v2/auth/refresh → Get new accessToken
-
-7. Logout
-   POST /api/v2/auth/logout → End session
+GET /health
+→ Verify: Response is {"status":"ok","timestamp":"..."}
 ```
 
-See `POSTMAN_IMPORT_GUIDE.md` for detailed instructions and variable setup.
+**Step B: Request OTP**
+```
+POST /api/v2/auth/request-otp
+Body: {"phone": "{{phone}}"}
+→ Response: {"otp": "123456", "expiresIn": 900}
+→ Copy the OTP from response (or check Docker logs: docker-compose logs app)
+```
+
+**Step C: Verify OTP**
+```
+POST /api/v2/auth/verify-otp
+Body: {
+  "phone": "{{phone}}",
+  "otp": "123456"  ← Paste the OTP from Step B
+}
+→ Response: {"tempToken": "eyJhbGc..."}
+→ Postman auto-saves this to {{tempToken}} variable
+```
+
+**Step D: Signup (Create Account)**
+```
+POST /api/v2/auth/signup
+Body: {
+  "phone": "{{phone}}",
+  "tempToken": "{{tempToken}}",
+  "displayName": "John Doe"
+}
+→ Response includes:
+  - "accessToken": Auto-saved to {{accessToken}}
+  - "family": {"familyId": "..."}  → Manually copy to {{familyId}}
+  - "user": {...}
+```
+
+**Step E: List Families**
+```
+GET /api/v2/families
+Headers: Authorization: Bearer {{accessToken}}
+→ Response: [{"familyId": "...", "familyName": "..."}]
+```
+
+**Step F: Get Family Details**
+```
+GET /api/v2/families/{{familyId}}
+Headers: Authorization: Bearer {{accessToken}}
+→ Response: {"familyId": "...", "members": [...]}
+```
+
+**Step G: Add Family Member**
+```
+POST /api/v2/families/{{familyId}}/members
+Headers: Authorization: Bearer {{accessToken}}
+Body: {
+  "firstName": "Jane",
+  "lastName": "Doe",
+  "relationshipToHead": "spouse",
+  "dateOfBirth": "1985-06-15",
+  "gender": "F",
+  "bloodGroup": "O+"
+}
+→ Response: {"memberId": "..."}  → Manually copy to {{memberId}}
+```
+
+**Step H: Upload Document**
+```
+POST /api/v2/members/{{memberId}}/documents
+Headers: Authorization: Bearer {{accessToken}}
+Body: Form-data
+  - title: "Lab Report"
+  - documentType: "lab_report"
+  - documentDate: "2026-05-08"
+  - file: <select a PDF or image file>
+→ Response: {"documentId": "...", "fileUrl": "..."}
+```
+
+**Step I: List Documents**
+```
+GET /api/v2/members/{{memberId}}/documents
+Headers: Authorization: Bearer {{accessToken}}
+→ Response: [{...documents...}]
+```
+
+**Step J: Refresh Token**
+```
+POST /api/v2/auth/refresh
+Headers: Authorization: Bearer {{accessToken}}
+→ Response: {"accessToken": "new_token..."}
+→ Manually update {{accessToken}} if needed
+```
+
+**Step K: Logout**
+```
+POST /api/v2/auth/logout
+Headers: Authorization: Bearer {{accessToken}}
+→ Response: {"message": "Logged out successfully"}
+```
+
+### Step 4: Update Variables in Postman
+
+**To View/Edit Variables:**
+1. Click `Collections` tab (left sidebar)
+2. Click the `...` next to "MedVault MySQL Backend"
+3. Select `Edit`
+4. Click `Variables` tab
+5. You'll see all variables and their current values
+
+**To Update a Variable:**
+1. Copy the value from API response
+2. In Variables tab, paste into the `Current Value` column
+3. Click `Save`
+
+**Example:**
+- After Verify OTP, copy `tempToken` from response
+- Paste it in Variables tab for `tempToken`
+- Now `{{tempToken}}` in next request will use that value
+
+### Tips for Testing
+
+**Test Multiple Users:**
+- Change `{{phone}}` to different number (e.g., `+919876543211`)
+- Start fresh workflow from "Request OTP"
+- Each phone number is a separate user
+
+**Test Wrong OTP:**
+- After "Request OTP", intentionally send wrong OTP to "Verify OTP"
+- Response shows: `"4 attempts remaining"`
+- Try wrong OTP 5 times to see it get blocked
+
+**Test Rate Limiting:**
+- Click "Request OTP" twice within 30 seconds
+- 2nd request fails with: `"Try again in 28 seconds"`
+
+**Test Token Expiry:**
+- Access token valid 15 minutes
+- Refresh token valid 7 days (HTTP-only cookie)
+- After 15 minutes, use "Refresh Token" to get new accessToken
+
+**Reset Everything:**
+- Delete all variables (set to empty)
+- Change `{{phone}}` to new number
+- Start from "Health Check" again
+
+For more details, see `POSTMAN_IMPORT_GUIDE.md`
 
 ## Configuration
 
@@ -615,61 +1038,162 @@ All error responses follow this format:
 
 ## Troubleshooting
 
-### Docker Setup
+### Docker Approach
+
+**Services won't start:**
 ```bash
 # Check services are running
 docker-compose ps
 
-# View logs
+# View logs to see what went wrong
 docker-compose logs -f app
 docker-compose logs -f mysql
 
 # Restart services
 docker-compose restart
 
-# Clean up and start fresh
+# Clean up and start completely fresh
 docker-compose down -v
 docker-compose up -d
 ```
 
-### Server won't start
+**Port 3000 already in use:**
 ```bash
-# Check port 3000 is available
+# Find what's using port 3000
 lsof -i :3000
 
-# Verify .env file exists
-ls -la .env
+# Kill the process (if it's not the app you want)
+kill -9 <PID>
 
-# Check database connection
-mysql -u medvault_user -p -h localhost medvault_v2
+# Or change port in docker-compose.yml
+# Change: "3000:3000" to "3001:3000"
 ```
 
-### Linting & Type Errors
+**MySQL connection timeout:**
+```bash
+# MySQL may take a few seconds to start, wait and try again
+docker-compose logs mysql
+
+# If database schema not syncing, check:
+docker-compose logs app | grep "Database"
+
+# Force database sync by restarting app
+docker-compose restart app
+```
+
+---
+
+### Local Development Approach (npm run dev)
+
+**MySQL not found error:**
+```
+Unable to connect to database: HostNotFoundError [SequelizeHostNotFoundError]: getaddrinfo ENOTFOUND mysql
+```
+
+**Solution:** MySQL service is not running on your machine
+```bash
+# macOS - start MySQL service
+brew services start mysql
+
+# Or manually:
+mysql.server start
+
+# Linux - start MySQL service
+sudo systemctl start mysql
+
+# Verify MySQL is running:
+mysql -u root -p -e "SELECT 1;"
+```
+
+**Database connection refused:**
+```
+Unable to connect to database: Error: connect ECONNREFUSED 127.0.0.1:3306
+```
+
+**Solution:** Check database credentials in .env
+```bash
+# Verify .env has correct values:
+cat .env | grep DB_
+
+# Test connection manually:
+mysql -u medvault_user -p medvault_v2 -e "SELECT 1;"
+# Enter password: medvault_pass
+```
+
+**Permission denied for database:**
+```
+Error: Access denied for user 'medvault_user'@'localhost'
+```
+
+**Solution:** Recreate the database user with correct permissions
+```bash
+mysql -u root -p
+```
+
+Then run:
+```sql
+DROP USER IF EXISTS 'medvault_user'@'localhost';
+CREATE USER 'medvault_user'@'localhost' IDENTIFIED BY 'medvault_pass';
+GRANT ALL PRIVILEGES ON medvault_v2.* TO 'medvault_user'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+**Port 3000 already in use:**
+```bash
+# Find what's using port 3000
+lsof -i :3000
+
+# Kill the process
+kill -9 <PID>
+
+# Or change PORT in .env:
+# PORT=3001
+```
+
+---
+
+### Common Issues (Both Approaches)
+
+**Linting & Type Errors:**
 ```bash
 npm run lint:fix       # Auto-fix ESLint issues
 npm run format         # Format with Prettier
 npm run typecheck      # Check TypeScript types
 ```
 
-### OTP Issues in Development
-- OTP codes are printed to console: `[DEV] OTP for {phone}: {otp}`
-- Check application logs for the 6-digit code
+**OTP Issues in Development:**
+- OTP codes are printed to console when you request one
+- In Docker: Check `docker-compose logs app`
+- In Local: Check your terminal where `npm run dev` is running
+- Look for: `[DEV] OTP for {phone}: {otp}`
 - OTP expires after 15 minutes (900 seconds)
-- Can request new OTP immediately
+- Request new OTP immediately (rate limited to 1 per 30 seconds)
 
-### Database Connection
+**ts-node-dev compilation errors:**
 ```bash
-# Verify MySQL is running
-docker-compose logs mysql | tail -20
+# Clear node_modules and reinstall
+rm -rf node_modules package-lock.json
+npm install
 
-# Check database exists
-mysql -u root -p -e "SHOW DATABASES;"
+# Try again
+npm run dev
+```
 
-# Check user permissions
-mysql -u root -p -e "SHOW GRANTS FOR 'medvault_user'@'localhost';"
+**Database schema not syncing:**
+```bash
+# Docker:
+docker-compose down -v
+docker-compose up -d
 
-# Restart MySQL
-docker-compose restart mysql
+# Local:
+# Delete and recreate the database:
+mysql -u root -p
+> DROP DATABASE medvault_v2;
+> CREATE DATABASE medvault_v2;
+> EXIT;
+
+# Then restart: npm run dev
 ```
 
 ## Phase 2 Roadmap

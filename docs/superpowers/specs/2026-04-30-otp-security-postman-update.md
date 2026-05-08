@@ -65,16 +65,142 @@ Add to `src/utils/errors.ts`:
 ### Postman Collection Updates
 
 **Files to update:**
-- `postman-collection.json` — All auth request examples and documentation
+- `postman-collection.json` — All 24 endpoints with current parameters and responses
 
-**Changes:**
-1. Update all auth endpoint request bodies: replace `email` field with `phone`
-2. Update response examples: show phone-based flow instead of email-based
-3. Add example values: `+919876543210` (phone format from requirements)
-4. Update auth flow section: document OTP request → verify → signup/login → tokens
-5. Add retry scenario: example of wrong OTP → remaining attempts → correct OTP
-6. Update environment variables section: document phone-related vars if any
-7. Add notes about rate limits: "30s between requests, 5 attempts per OTP"
+**Changes — Auth Endpoints (6 total):**
+1. `POST /api/v2/auth/request-otp`
+   - Request: `{ "phone": "+919876543210" }`
+   - Response: `{ "otp": "123456" }`
+   - Add note: "30s rate limit between requests per phone"
+
+2. `POST /api/v2/auth/verify-otp`
+   - Request: `{ "phone": "+919876543210", "otp": "123456" }`
+   - Response: `{ "tempToken": "jwt_token" }`
+   - Add note: "5 wrong attempts allowed, then OTP invalidated"
+
+3. `POST /api/v2/auth/signup`
+   - Request: `{ "phone": "+919876543210", "tempToken": "...", "displayName": "John Doe" (optional) }`
+   - Response: `{ "accessToken": "...", "user": {...}, "family": {...}, "member": {...} }`
+   - Note: refreshToken in HTTP-only cookie
+
+4. `POST /api/v2/auth/login`
+   - Request: `{ "phone": "+919876543210", "tempToken": "..." }`
+   - Response: `{ "accessToken": "...", "user": {...}, "familyIds": [...] }`
+   - Note: refreshToken in HTTP-only cookie
+
+5. `POST /api/v2/auth/refresh`
+   - Requires: Authorization Bearer token
+   - Response: `{ "accessToken": "..." }`
+
+6. `POST /api/v2/auth/logout`
+   - Requires: Authorization Bearer token
+   - Response: `{ "message": "Logged out successfully" }`
+
+**Changes — Family Endpoints (5 total):**
+1. `POST /api/v2/families`
+   - Requires: Authorization Bearer token
+   - Request: `{ "familyName": "Smith Family" }`
+   - Response: `{ "familyId": "uuid", "familyName": "...", "createdByUserId": "...", ... }`
+
+2. `GET /api/v2/families`
+   - Requires: Authorization Bearer token
+   - Response: `[{ "familyId": "...", "familyName": "...", ... }]`
+
+3. `GET /api/v2/families/:familyId`
+   - Requires: Authorization Bearer token
+   - Path param: `familyId` (UUID)
+   - Response: `{ "familyId": "...", "members": [...], ... }`
+
+4. `PUT /api/v2/families/:familyId`
+   - Requires: Authorization Bearer token
+   - Path param: `familyId` (UUID)
+   - Request: `{ "familyName": "Updated Family Name" (optional) }`
+   - Response: `{ "familyId": "...", "familyName": "...", ... }`
+
+5. `DELETE /api/v2/families/:familyId`
+   - Requires: Authorization Bearer token
+   - Path param: `familyId` (UUID)
+   - Response: `{ "message": "Family deleted" }`
+
+**Changes — Member Endpoints (6 total):**
+1. `POST /api/v2/families/:familyId/members`
+   - Requires: Authorization Bearer token
+   - Path param: `familyId` (UUID)
+   - Request body parameters:
+     - `firstName` (required): string, max 100 chars
+     - `lastName` (optional): string, max 100 chars
+     - `displayName` (optional): string, max 255 chars
+     - `dateOfBirth` (optional): ISO datetime
+     - `gender` (optional): M | F | O
+     - `bloodGroup` (optional): O+, O-, A+, A-, B+, B-, AB+, AB-
+     - `relationshipToHead` (optional): string, max 50 chars
+   - Response: `{ "memberId": "...", "firstName": "...", ... }`
+
+2. `GET /api/v2/families/:familyId/members`
+   - Requires: Authorization Bearer token
+   - Path param: `familyId` (UUID)
+   - Response: `[{ "memberId": "...", "firstName": "...", ... }]`
+
+3. `GET /api/v2/families/:familyId/members/:memberId`
+   - Requires: Authorization Bearer token
+   - Path params: `familyId` (UUID), `memberId` (UUID)
+   - Response: `{ "memberId": "...", "firstName": "...", ... }`
+
+4. `PUT /api/v2/families/:familyId/members/:memberId`
+   - Requires: Authorization Bearer token
+   - Path params: `familyId` (UUID), `memberId` (UUID)
+   - Request: Same as POST (all fields optional)
+   - Response: `{ "memberId": "...", "firstName": "...", ... }`
+
+5. `DELETE /api/v2/families/:familyId/members/:memberId`
+   - Requires: Authorization Bearer token
+   - Path params: `familyId` (UUID), `memberId` (UUID)
+   - Response: `{ "message": "Member deleted" }`
+
+6. `POST /api/v2/families/:familyId/members/:memberId/link-user`
+   - Requires: Authorization Bearer token
+   - Path params: `familyId` (UUID), `memberId` (UUID)
+   - Response: `{ "message": "User linked to member" }`
+
+**Changes — Document Endpoints (5 total):**
+1. `POST /api/v2/documents`
+   - Requires: Authorization Bearer token
+   - Request body parameters:
+     - `documentType` (required): lab_report | prescription | doctor_visit | vaccination | bill | hospitalization | other
+     - `title` (required): string, max 255 chars
+     - `fileUrl` (required): valid URL string
+     - `documentDate` (optional): ISO datetime
+     - `notes` (optional): string, max 5000 chars
+   - Response: `{ "documentId": "...", "title": "...", "documentType": "...", ... }`
+
+2. `GET /api/v2/documents/member/:memberId`
+   - Requires: Authorization Bearer token
+   - Path param: `memberId` (UUID)
+   - Response: `[{ "documentId": "...", "title": "...", ... }]`
+
+3. `GET /api/v2/documents/:documentId`
+   - Requires: Authorization Bearer token
+   - Path param: `documentId` (UUID)
+   - Response: `{ "documentId": "...", "title": "...", "documentType": "...", ... }`
+
+4. `PUT /api/v2/documents/:documentId`
+   - Requires: Authorization Bearer token
+   - Path param: `documentId` (UUID)
+   - Request: Same as POST (all fields optional)
+   - Response: `{ "documentId": "...", "title": "...", ... }`
+
+5. `DELETE /api/v2/documents/:documentId`
+   - Requires: Authorization Bearer token
+   - Path param: `documentId` (UUID)
+   - Response: `{ "message": "Document deleted" }`
+
+**Additional Postman Updates:**
+- Add collection-level auth variable for Bearer token (populated after signup/login)
+- Add environment variables: `baseUrl` (http://localhost:3000 for dev)
+- Add pre-request scripts to auto-populate tokens from signup response
+- Add tests to validate response structure and status codes
+- Add comprehensive documentation to each request with examples
+- Create flow folder: "Auth Flow" → "OTP Retry Example" showing wrong OTP → rate limit handling
 
 ---
 
@@ -83,34 +209,54 @@ Add to `src/utils/errors.ts`:
 **Files to create:** None
 
 **Files to modify:**
-- `src/utils/otp.ts` — Add request rate limit and attempt limit tracking
-- `src/utils/errors.ts` — Add new error codes
-- `src/services/AuthService.ts` — Update error handling in `verifyOTP`
-- `src/controllers/AuthController.ts` — Update response messages with attempt count
-- `postman-collection.json` — Update all auth examples and documentation
+
+*Backend Code (OTP Security):*
+- `src/utils/otp.ts` — Add request rate limit (30s per phone) and attempt limit (5 wrong attempts) tracking with cache keys
+- `src/utils/errors.ts` — Add error codes: `OTP_REQUEST_RATE_LIMITED` (429), `OTP_ATTEMPTS_EXCEEDED` (400)
+- `src/services/AuthService.ts` — Update `verifyOTP` to catch new errors and pass attempt count to controller
+- `src/controllers/AuthController.ts` — Update `verifyOTP` response to include remaining attempts in error message
+- `src/utils/cache.ts` — Already supports TTL; no changes needed (reuse existing cache for attempt tracking)
+
+*Documentation:*
+- `postman-collection.json` — Complete rewrite of all 24 endpoints with:
+  - All request bodies updated to use `phone` instead of `email`
+  - All response examples showing current response structure
+  - Example values: `+919876543210` format
+  - Auth flow scenarios including retry handling
+  - Environment variables for `baseUrl`, `accessToken`, `tempToken`
+  - Collection-level documentation and request descriptions
 
 **Files to reference (no changes):**
-- `src/middleware/errorHandler.ts` — Already handles HTTP status codes
+- `src/middleware/errorHandler.ts` — Already returns HTTP 400/429 for errors
 - `src/routes/auth.ts` — Route definitions unchanged
+- `src/middleware/auth.ts` — Authorization unchanged
+- `src/middleware/validate.ts` — Validation unchanged
 
 ---
 
 ## Testing Strategy
 
 **Unit tests (if applicable):**
-- `validateOTP()` increments attempt counter on wrong entry
-- After 5 wrong attempts, OTP is deleted
-- `requestOTP()` blocks if called within 30s
-- After successful verification, OTP cannot be reused
+- `validateOTP(phone, otp)` increments `otp:attempt:{phone}` counter on wrong entry
+- After 5 wrong attempts, OTP and attempt counter both deleted from cache
+- After 1st correct OTP, OTP deleted but attempt counter not reused again (expires with OTP TTL)
+- `requestOTP(phone)` throws error if `otp:lastRequest:{phone}` exists and not expired (< 30s)
+- After successful `requestOTP()`, `otp:lastRequest:{phone}` set to current timestamp with 30s TTL
+- Error responses include attempt count: "Invalid OTP. X attempts remaining"
 
 **Manual testing (Postman):**
-1. Request OTP for phone → get temp token ready
-2. Try wrong OTP → error with remaining attempts
-3. Try 5 times wrong → error "max attempts exceeded"
-4. Request new OTP → attempt counter resets
-5. Enter correct OTP → tempToken returned
-6. Try same OTP again → invalid/consumed
-7. Rapid request OTP (within 30s) → rate limit error
+1. **Request OTP** → `POST /api/v2/auth/request-otp` with `+919876543210` → Success, get OTP from console
+2. **Try wrong OTP 5 times** → `POST /api/v2/auth/verify-otp` with wrong code:
+   - Attempts 1-4: Error "Invalid OTP. X attempts remaining"
+   - Attempt 5: Error "Invalid OTP. 0 attempts remaining"
+   - Attempt 6: Error "Too many failed attempts. Request a new OTP"
+3. **Request new OTP immediately** → `POST /api/v2/auth/request-otp` within 30s → Error "Too many requests. Try again in X seconds"
+4. **Wait 30 seconds**, then request OTP → Success, get new OTP
+5. **Enter correct OTP** → `POST /api/v2/auth/verify-otp` → tempToken returned
+6. **Try same OTP again** → Error "Invalid or expired OTP" (consumed)
+7. **Rapid OTP requests** → `POST /api/v2/auth/request-otp` twice within 30s → 2nd fails with rate limit error
+8. **Complete signup flow** → request-otp → verify-otp → signup → accessToken returned
+9. **Verify all endpoints** → Each endpoint shows correct request body parameters and response structure in Postman
 
 ---
 

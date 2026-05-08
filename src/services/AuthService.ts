@@ -13,7 +13,8 @@ import {
   generateTempToken,
   verifyTempToken,
 } from '../utils/jwt';
-import { generateRandomOTP, storeOTP, validateOTP } from '../utils/otp';
+import { requestOTP, validateOTP } from '../utils/otp';
+import { errorMessages } from '../utils/errors';
 
 export class AuthService {
   private userRepo = new UserRepository();
@@ -22,19 +23,33 @@ export class AuthService {
   private membershipRepo = new FamilyMembershipRepository();
 
   async requestOTP(phone: string): Promise<{ otp: string }> {
-    const otp = generateRandomOTP();
-    storeOTP(phone, otp);
-
-    console.log(`[DEV] OTP for ${phone}: ${otp}`);
-
-    return { otp };
+    const result = requestOTP(phone);
+    console.log(`[DEV] OTP for ${phone}: ${result.otp}`);
+    return result;
   }
 
   async verifyOTP(phone: string, otp: string): Promise<{ tempToken: string }> {
-    const isValid = validateOTP(phone, otp);
+    const { valid, attemptsRemaining } = validateOTP(phone, otp);
 
-    if (!isValid) {
-      throw new AppError(ErrorCodes.INVALID_OTP, 'Invalid or expired OTP', 400);
+    if (!valid) {
+      if (attemptsRemaining === 0) {
+        throw new AppError(
+          ErrorCodes.OTP_ATTEMPTS_EXCEEDED,
+          errorMessages.OTP_ATTEMPTS_EXCEEDED,
+          400,
+        );
+      }
+
+      throw new AppError(
+        ErrorCodes.INVALID_OTP,
+        `${errorMessages.INVALID_OTP}. ${attemptsRemaining} attempt${attemptsRemaining === 1 ? '' : 's'} remaining`,
+        400,
+        [
+          {
+            message: `${attemptsRemaining} attempt${attemptsRemaining === 1 ? '' : 's'} remaining`,
+          },
+        ],
+      );
     }
 
     const tempToken = generateTempToken(phone);
